@@ -187,11 +187,28 @@ export function App() {
     return Math.min(match.oversPerInnings, Math.max(1, candidate));
   }, [match, activeInnings]);
 
+  // Reset stale UI state immediately when switching matches or cycles
+  useEffect(() => {
+    setPredOver(1);
+    setPredMsg(null);
+    setPredErr(null);
+    setChatErr(null);
+    lastSeqRef.current = 0;
+  }, [selectedMatchId]);
+
   useEffect(() => {
     if (predOver < nextPredictableOver) {
       setPredOver(nextPredictableOver);
     }
   }, [nextPredictableOver, predOver]);
+
+  useEffect(() => {
+    if (match) {
+      setPredOver(nextPredictableOver);
+    }
+    // Reset target over selector whenever a new cycle or innings starts
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [match?.cycle, match?.currentInnings]);
 
   // Resilient WebSocket connection with exponential backoff + seq replay
   useEffect(() => {
