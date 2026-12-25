@@ -100,6 +100,23 @@ select {
   flex-shrink: 0;
 }
 
+.topbar-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.install-btn {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(253, 230, 138, 0.65);
+  color: #fef3c7;
+}
+
+.install-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
 .brand-mark {
   width: 34px;
   height: 34px;
@@ -1220,6 +1237,11 @@ td.num {
     height: 28px;
     border-radius: 8px;
     font-size: 0.92rem;
+  }
+
+  .topbar-brand-row {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .topbar-controls {

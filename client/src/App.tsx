@@ -4,6 +4,7 @@ import {
   BarChart3,
   Bell,
   BellOff,
+  Download,
   LogOut,
   MessageSquare,
   Radio,
@@ -88,6 +89,19 @@ export function App() {
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [pushNote, setPushNote] = useState<string | null>(null);
 
+  // Bonus: PWA Install prompt state
+  const [installPrompt, setInstallPrompt] = useState<{
+    prompt: () => Promise<void>;
+    userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+  } | null>(null);
+  const [isInstalled, setIsInstalled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      (window.navigator as unknown as { standalone?: boolean }).standalone === true
+    );
+  });
+
   const lastSeqRef = useRef<number>(0);
 
   const cacheKey = `krikbuzz_scorecard_${selectedMatchId}`;
@@ -167,6 +181,30 @@ export function App() {
         setStoredToken(null);
         setUser(null);
       });
+  }, []);
+
+  // Capture browser PWA install prompt
+  useEffect(() => {
+    function handleBeforeInstall(e: Event) {
+      e.preventDefault();
+      setInstallPrompt(
+        e as unknown as {
+          prompt: () => Promise<void>;
+          userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+        },
+      );
+    }
+    function handleAppInstalled() {
+      setInstallPrompt(null);
+      setIsInstalled(true);
+      setPushNote('Krikbuzz Live installed! Open it anytime from your home screen.');
+    }
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('appinstalled', handleAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
   }, []);
 
   // Load match whenever selection or user changes
@@ -419,6 +457,25 @@ export function App() {
     if (activeTab === 'admin') setActiveTab('commentary');
   }
 
+  async function handleInstallApp() {
+    if (installPrompt) {
+      try {
+        await installPrompt.prompt();
+        const choice = await installPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+          setInstallPrompt(null);
+          setIsInstalled(true);
+        }
+      } catch {
+        setInstallPrompt(null);
+      }
+      return;
+    }
+    setPushNote(
+      'To install: on Chrome/Edge tap menu (⋮) → Install app, or on iPhone Safari tap Share → Add to Home Screen.',
+    );
+  }
+
   async function toggleWicketAlerts() {
     setPushNote(null);
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
@@ -482,11 +539,25 @@ export function App() {
       {/* Sticky Emerald Broadcast Header */}
       <div className="topbar-wrap">
         <header className="topbar">
-          <div className="brand">
-            <div className="brand-mark">K</div>
-            <div>
-              Krikbuzz <span className="accent">Live</span>
+          <div className="topbar-brand-row">
+            <div className="brand">
+              <div className="brand-mark">K</div>
+              <div>
+                Krikbuzz <span className="accent">Live</span>
+              </div>
             </div>
+            {!isInstalled && (
+              <button
+                className="topbar-btn install-btn"
+                type="button"
+                onClick={() => void handleInstallApp()}
+                aria-label="Install Krikbuzz Live app"
+                title="Install Krikbuzz Live as an app"
+              >
+                <Download size={13} />
+                Install
+              </button>
+            )}
           </div>
 
           <div className="topbar-controls">
