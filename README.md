@@ -4,6 +4,8 @@
 
 ### Real-time cricket match centre with live ball-by-ball streaming, predictions, moderated fan chat, and grounded AI
 
+[![Live Demo](https://img.shields.io/badge/LIVE%20DEMO-krikbuzz--live--3vd5.onrender.com-DC2626?style=for-the-badge&logo=render&logoColor=white)](https://krikbuzz-live-3vd5.onrender.com)
+
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
 ![Node.js](https://img.shields.io/badge/Node.js-Express%20%2B%20ws-007A53?style=for-the-badge&logo=node.js&logoColor=white)
@@ -14,6 +16,7 @@
 ![Tests](https://img.shields.io/badge/Tests-33%20Passing-16A34A?style=for-the-badge)
 
 <p>
+  <a href="https://krikbuzz-live-3vd5.onrender.com"><strong>Live Demo</strong></a> •
   <a href="#architecture">Architecture</a> •
   <a href="#how-i-built-it--phase-by-phase">Build Journey</a> •
   <a href="#api--websocket-contract">API Contract</a> •
