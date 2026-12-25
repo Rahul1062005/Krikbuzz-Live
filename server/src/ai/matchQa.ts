@@ -171,7 +171,7 @@ export function buildDeterministicAnswer(question: string, facts: MatchFacts): s
   if (/(top scorer|highest scorer|most runs|leading scorer|best batter|orange cap)/.test(q)) {
     if (!facts.topScorer) return REFUSAL_MESSAGE;
     const t = facts.topScorer;
-    return `${t.name} (${t.team}) is the top scorer with ${t.runs} run${t.runs === 1 ? '' : 's'} off ${t.balls} ball${t.balls === 1 ? '' : 's'} (${t.fours} fours, ${t.sixes} sixes, SR ${t.strikeRate.toFixed(1)}).`;
+    return `${t.name} (${t.team}) is the top scorer with ${t.runs} run${t.runs === 1 ? '' : 's'} off ${t.balls} ball${t.balls === 1 ? '' : 's'} (${t.fours} four${t.fours === 1 ? '' : 's'}, ${t.sixes} six${t.sixes === 1 ? '' : 'es'}, SR ${t.strikeRate.toFixed(1)}).`;
   }
 
   if (/(top wicket|most wickets|leading wicket|best bowler|purple cap)/.test(q)) {
