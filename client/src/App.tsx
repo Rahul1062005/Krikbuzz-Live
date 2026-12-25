@@ -504,38 +504,46 @@ export function App() {
               ))}
             </select>
 
-            <div className={`status-pill ${connection}`}>
-              <span className="pulse-dot" />
-              {connection === 'live' ? 'Live' : connection === 'reconnecting' ? 'Connecting' : 'Offline'}
-              {instanceId && <span style={{ opacity: 0.85 }}>· {instanceId}</span>}
-            </div>
+            <div className="topbar-actions">
+              <div className={`status-pill ${connection}`}>
+                <span className="pulse-dot" />
+                {connection === 'live' ? 'Live' : connection === 'reconnecting' ? 'Connecting' : 'Offline'}
+                {instanceId && <span className="hide-mobile" style={{ opacity: 0.85 }}>· {instanceId}</span>}
+              </div>
 
-            <button
-              className="topbar-btn"
-              type="button"
-              onClick={() => void toggleWicketAlerts()}
-              aria-label={pushSubscribed ? 'Disable wicket push alerts' : 'Enable wicket push alerts'}
-              title="Wicket push alerts"
-            >
-              {pushSubscribed ? <Bell size={13} color="#fde68a" /> : <BellOff size={13} />}
-              Alerts
-            </button>
-
-            {user ? (
-              <>
-                <span className="topbar-btn" style={{ cursor: 'default' }}>
-                  {user.role === 'admin' ? <Shield size={13} /> : <User size={13} />}
-                  {user.name}
-                </span>
-                <button className="topbar-btn" onClick={handleLogout}>
-                  <LogOut size={13} /> Sign out
-                </button>
-              </>
-            ) : (
-              <button className="topbar-btn primary" onClick={() => setShowAuth(true)}>
-                <User size={13} /> Sign in
+              <button
+                className="topbar-btn"
+                type="button"
+                onClick={() => void toggleWicketAlerts()}
+                aria-label={pushSubscribed ? 'Disable wicket push alerts' : 'Enable wicket push alerts'}
+                title="Wicket push alerts"
+              >
+                {pushSubscribed ? <Bell size={13} color="#fde68a" /> : <BellOff size={13} />}
+                <span className="hide-mobile">Alerts</span>
               </button>
-            )}
+
+              {user ? (
+                <>
+                  <span className="topbar-btn" style={{ cursor: 'default' }}>
+                    {user.role === 'admin' ? <Shield size={13} /> : <User size={13} />}
+                    <span className="hide-mobile">{user.name}</span>
+                  </span>
+                  <button
+                    className="topbar-btn"
+                    onClick={handleLogout}
+                    aria-label="Sign out"
+                    title="Sign out"
+                  >
+                    <LogOut size={13} />
+                    <span className="hide-mobile">Sign out</span>
+                  </button>
+                </>
+              ) : (
+                <button className="topbar-btn primary" onClick={() => setShowAuth(true)}>
+                  <User size={13} /> Sign in
+                </button>
+              )}
+            </div>
           </div>
         </header>
       </div>
@@ -726,7 +734,7 @@ export function App() {
                 className={`tab-btn ${activeTab === 'summaries' ? 'active' : ''}`}
                 onClick={() => setActiveTab('summaries')}
               >
-                <Sparkles size={15} /> AI Summaries
+                <Sparkles size={15} /> <span className="hide-mobile">AI </span>Summaries
               </button>
               {user?.role === 'admin' && (
                 <button
