@@ -17,12 +17,13 @@
 
 <p>
   <a href="https://krikbuzz-live-3vd5.onrender.com"><strong>Live Demo</strong></a> •
-  <a href="#architecture">Architecture</a> •
+  <a href="./ARCHITECTURE.md"><strong>Architecture</strong></a> •
   <a href="#how-i-built-it--phase-by-phase">Build Journey</a> •
   <a href="#api--websocket-contract">API Contract</a> •
   <a href="#ai-design--guardrails">AI Guardrails</a> •
+  <a href="#test-logins">Test Logins</a> •
   <a href="#quick-start">Quick Start</a> •
-  <a href="#verification--benchmarks">Benchmarks</a>
+  <a href="#ai-usage-log">AI Usage Log</a>
 </p>
 
 </div>
@@ -60,6 +61,8 @@ When a cricket match is live, millions of fans watch the exact same screen at th
 ---
 
 ## Architecture
+
+> See **[`ARCHITECTURE.md`](./ARCHITECTURE.md)** for the full reconnect replay sequence diagram, PostgreSQL ER diagram, engineering trade-offs, and 100k-fan scaling plan.
 
 ```mermaid
 flowchart LR
@@ -238,6 +241,34 @@ npm run build:client
 | Reconnect replay (`?since=<seq>`) | Strictly ascending, gap-free, duplicate-free into live frames |
 | Live Gemini (`gemini-3.5-flash-lite`) | Commentary, nuanced `422` moderation & grounded Q&A verified live |
 | Browser QA (Desktop `1440×900` & Mobile `390×844`) | **0 console errors**, **0 failed requests**, zero horizontal overflow |
+
+---
+
+## Test Logins
+
+- **Fan account (self-signup):** Click **Sign in → Create account** in the UI, or call `POST /api/auth/signup` with any email, password (`>= 6` chars), and display name. New signups always receive the `fan` role on the server.
+- **Admin account (seeded on startup):**
+  - Default email: `admin@krikbuzz.live` (configurable via `ADMIN_EMAIL`)
+  - Password: set via `ADMIN_PASSWORD` in `.env` (local) or Render environment variables (production) — **intentionally not committed to this repository**.
+  - Required for `POST /api/matches/:id/simulate`, `/api/admin/*`, and the **Admin** tab in the UI.
+  - Note: For automated evaluation against the live link, sign up a fresh fan account via `POST /api/auth/signup` to verify `403` enforcement on `/simulate` and `401` when unauthenticated.
+
+---
+
+## AI Usage Log
+
+### Runtime AI (inside Krikbuzz Live)
+| Feature | Provider / Model | Grounding & Fallback |
+| --- | --- | --- |
+| Ball-by-ball commentary (`M6a`) | Gemini (`gemini-3.5-flash-lite`) → Groq → OpenRouter | Async, non-blocking after DB insert & WS broadcast; fed only that delivery's data; deterministic grounded fallback on `429`/timeout |
+| Chat moderation (`M5`) | Local abuse/leetspeak filter + Gemini (`gemini-3.5-flash-lite`) | Blocks profanity/threats/harassment with **HTTP `422`** before saving or broadcasting |
+| Ask the Match Q&A (`M6b`) | Gemini (`gemini-3.5-flash-lite`) → Groq → OpenRouter | Server computes exact stats JSON from PostgreSQL first; out-of-scope questions are refused before calling the LLM; deterministic exact-stats fallback |
+| Innings Summary (`G2`) | Gemini (`gemini-3.5-flash-lite`) → Groq → OpenRouter | Generates summary + 3 highlights from the completed innings' computed stats |
+
+### Development AI Assistance
+I used **Antigravity** (AI coding assistant) iteratively as a pair-programmer during development for scaffolding, refactoring, test generation, and debugging:
+- **What AI helped with:** Express/TypeScript boilerplate, PostgreSQL schema & indexes, React/CSS layout, writing unit/contract tests (`33/33` passing), and preparing the Dockerfile/Render Blueprint.
+- **What I verified & caught during testing:** audited every endpoint against the required contract (fixing `/register` → `/signup`, adding `/ask` and admin-only `/simulate`, enforcing `5/10s` chat rate limit + `422` moderation, enforcing non-duplicate predictions), fixed `wsHub.ts` replay buffering race conditions, updated retired `gemini-2.0-flash` (`404`) to live `gemini-3.5-flash-lite`, fixed `sw.js` caching (`v1` → `v5` network-first), fixed root `.env` loading and admin password sync, fixed mobile `360px` layout/commentary height/tap-selection issues, and ran live end-to-end checks on PostgreSQL, Redis (50 WS clients across 2 instances), Gemini, and Render.
 
 ---
 
