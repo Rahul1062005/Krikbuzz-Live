@@ -1,10 +1,15 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { checkDatabaseHealth } from './db/pool.js';
 import { realtimeBus } from './realtime/bus.js';
 import { createAdminRouter } from './routes/admin.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createMatchesRouter } from './routes/matches.js';
+
+const __appDir = dirname(fileURLToPath(import.meta.url));
 
 export function createApp() {
   const app = express();
@@ -56,6 +61,17 @@ export function createApp() {
   app.use('/api', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'Not found' });
   });
+
+  // In single-container deployments (Render/Railway/Fly.io), serve the built React PWA
+  // on the same origin as /api and /ws for zero CORS friction.
+  const clientDistDir = resolve(__appDir, '../../client/dist');
+  const clientIndexHtml = join(clientDistDir, 'index.html');
+  if (existsSync(clientIndexHtml)) {
+    app.use(express.static(clientDistDir));
+    app.get('*', (_req: Request, res: Response) => {
+      res.sendFile(clientIndexHtml);
+    });
+  }
 
   // Global error handler.
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

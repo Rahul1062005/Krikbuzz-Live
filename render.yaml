@@ -1,0 +1,65 @@
+# Render Blueprint — 1-click full-stack deployment for Krikbuzz Live
+# Deploys PostgreSQL + Redis + Single-origin Web Service (API + WS + Simulator + React PWA)
+
+databases:
+  - name: krikbuzz-postgres
+    plan: free
+    databaseName: krikbuzz
+    user: krikbuzz
+
+services:
+  - type: keyvalue
+    name: krikbuzz-redis
+    plan: free
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []
+
+  - type: web
+    name: krikbuzz-live
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "4000"
+      - key: INSTANCE_ID
+        value: render-1
+      - key: DATABASE_URL
+        fromDatabase:
+          name: krikbuzz-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: krikbuzz-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: admin@krikbuzz.live
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_NAME
+        value: Match Admin
+      - key: DEMO_MATCH_ID
+        value: demo
+      - key: DEMO_BALL_INTERVAL_MS
+        value: "2500"
+      - key: DEMO_AMBIENT_FANS
+        value: "true"
+      - key: SIMULATOR_ENABLED
+        value: "true"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        value: mailto:admin@krikbuzz.live
