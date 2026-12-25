@@ -257,8 +257,9 @@ npm run build:client
 
 **Krikbuzz Live** works in any browser with zero download required, and can also be installed to run full-screen with offline scorecard support and wicket push alerts:
 
-- **Desktop (Chrome / Edge):** open **[krikbuzz-live-3vd5.onrender.com](https://krikbuzz-live-3vd5.onrender.com)** and click the **Install** icon in the address bar.
-- **Android (Chrome):** tap **`⋮`** (top right) → **Install app** (or **Add to Home screen**) → **Install**.
+- **One-tap Install button:** click the **`Install`** button in the top header on **[krikbuzz-live-3vd5.onrender.com](https://krikbuzz-live-3vd5.onrender.com)** (uses the native browser `beforeinstallprompt` dialog and automatically hides once installed).
+- **Desktop fallback (Chrome / Edge):** click the **Install** icon in the address bar.
+- **Android fallback (Chrome):** tap **`⋮`** (top right) → **Install app** (or **Add to Home screen**) → **Install**.
 - **iPhone (Safari):** tap **Share** → **Add to Home Screen** → **Add**.
 
 <div align="center">

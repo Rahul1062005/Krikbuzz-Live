@@ -43,6 +43,49 @@
 
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Native-app feel: prevent accidental blue tap highlight & Chrome "Touch to Search"
+   selection on static UI chrome, while keeping text selectable in inputs & content. */
+header,
+.topbar-wrap,
+nav,
+button,
+.brand,
+.status-pill,
+.meta-chip,
+.stat-box,
+.ball-pill,
+.batting-tag,
+.crease-heading,
+.crease-row,
+.over-strip-label,
+.panel-header,
+.badge,
+.rank-medal,
+.hero-top,
+.hero-score-area,
+.mobile-nav,
+.tab-btn,
+.bucket-btn,
+.ask-chip,
+.pred-row {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea,
+select,
+.feed-text,
+.ask-answer,
+.chat-msg,
+.summary-card p,
+.summary-card li {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 html,
