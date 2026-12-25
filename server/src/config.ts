@@ -1,5 +1,13 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+
+const __configDir = dirname(fileURLToPath(import.meta.url));
+// Load local .env first (if any), then fall back to repo root .env
+// so `npm run dev:server` (cwd=server/) always sees REDIS_URL, GEMINI_API_KEY, etc.
+dotenv.config();
+dotenv.config({ path: resolve(__configDir, '../../.env') });
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
