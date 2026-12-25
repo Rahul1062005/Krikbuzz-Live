@@ -37,7 +37,7 @@ const envSchema = z.object({
     .transform((v) => v.toLowerCase() === 'true' || v === '1'),
 
   GEMINI_API_KEY: z.string().default(''),
-  GEMINI_MODEL: z.string().default('gemini-2.0-flash'),
+  GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
   GROQ_API_KEY: z.string().default(''),
   GROQ_MODEL: z.string().default('llama-3.1-8b-instant'),
   OPENROUTER_API_KEY: z.string().default(''),
