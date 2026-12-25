@@ -31,6 +31,7 @@ import type {
 } from './types';
 
 type TabKey = 'commentary' | 'scorecard' | 'summaries' | 'admin';
+type MobileSection = 'live' | 'scorecard' | 'predict' | 'chat' | 'ask';
 type ConnectionState = 'live' | 'reconnecting' | 'offline';
 
 function formatBallBadge(ball: BallRecord): { label: string; className: string } {
@@ -67,6 +68,7 @@ export function App() {
   const [user, setUser] = useState<UserRecord | null>(null);
   const [showAuth, setShowAuth] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>('commentary');
+  const [mobileSection, setMobileSection] = useState<MobileSection>('live');
   const [connection, setConnection] = useState<ConnectionState>('reconnecting');
   const [instanceId, setInstanceId] = useState<string>('');
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -332,6 +334,27 @@ export function App() {
     return sameInnings.filter((b) => b.over === last.over);
   }, [balls, match]);
 
+  const previousInnings = useMemo(() => {
+    if (!scorecard || !match || match.currentInnings !== 2) return null;
+    return scorecard.innings.find((i) => i.innings === 1) ?? null;
+  }, [scorecard, match]);
+
+  const notOutBatters = useMemo(() => {
+    if (!activeInnings) return [];
+    return activeInnings.batters.filter((b) => !b.out).slice(-2);
+  }, [activeInnings]);
+
+  const currentBowler = useMemo(() => {
+    if (!activeInnings) return null;
+    const latestBall = cycleBallsDesc.find((b) => b.innings === activeInnings.innings);
+    if (!latestBall) return activeInnings.bowlers[activeInnings.bowlers.length - 1] ?? null;
+    return activeInnings.bowlers.find((bw) => bw.name === latestBall.bowler) ?? null;
+  }, [activeInnings, cycleBallsDesc]);
+
+  const lastDeliveryIsWicket = Boolean(
+    cycleBallsDesc[0]?.isWicket && cycleBallsDesc[0]?.innings === match?.currentInnings,
+  );
+
   async function handlePredict(e: FormEvent) {
     e.preventDefault();
     if (!user) {
@@ -438,566 +461,702 @@ export function App() {
   }
 
   return (
-    <div className="app-shell">
-      {/* Top Bar */}
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-mark">K</div>
-          <div>
-            Krikbuzz <span className="accent">Live</span>
-          </div>
-        </div>
-
-        <div className="topbar-controls">
-          <select
-            className="select"
-            value={selectedMatchId}
-            onChange={(e) => setSelectedMatchId(e.target.value)}
-            aria-label="Select match"
-          >
-            {matches.length === 0 && <option value="demo">Demo Match (demo)</option>}
-            {matches.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.title} ({m.status})
-              </option>
-            ))}
-          </select>
-
-          <div className={`status-pill ${connection}`}>
-            <span className="pulse-dot" />
-            {connection === 'live' ? 'Live' : connection === 'reconnecting' ? 'Connecting' : 'Offline'}
-            {instanceId && <span style={{ opacity: 0.75 }}>· {instanceId}</span>}
-          </div>
-
-          <button
-            className="btn btn-sm"
-            type="button"
-            onClick={() => void toggleWicketAlerts()}
-            aria-label={pushSubscribed ? 'Disable wicket push alerts' : 'Enable wicket push alerts'}
-            title="Wicket push alerts"
-          >
-            {pushSubscribed ? <Bell size={13} color="#10b981" /> : <BellOff size={13} />}
-            Alerts
-          </button>
-
-          {user ? (
-            <>
-              <span className="btn btn-sm" style={{ cursor: 'default' }}>
-                {user.role === 'admin' ? <Shield size={13} /> : <User size={13} />}
-                {user.name}
-              </span>
-              <button className="btn btn-sm" onClick={handleLogout}>
-                <LogOut size={13} /> Sign out
-              </button>
-            </>
-          ) : (
-            <button className="btn btn-primary btn-sm" onClick={() => setShowAuth(true)}>
-              <User size={13} /> Sign in
-            </button>
-          )}
-        </div>
-      </header>
-
-      {pushNote && (
-        <div
-          role="status"
-          style={{
-            marginBottom: 12,
-            padding: '8px 14px',
-            borderRadius: 'var(--radius-sm)',
-            background: 'var(--surface-elevated)',
-            border: '1px solid var(--border)',
-            fontSize: '0.82rem',
-            color: 'var(--text-muted)',
-          }}
-        >
-          {pushNote}
-        </div>
-      )}
-
-      {loadError && (
-        <div className="hero-card" style={{ borderColor: 'rgba(244,63,94,0.4)' }} role="alert">
-          <div style={{ color: '#fda4af', fontWeight: 700, marginBottom: 6 }}>
-            {offlineCached ? 'Offline — showing last saved scorecard' : 'Backend connection unavailable'}
-          </div>
-          <div style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>{loadError}</div>
-        </div>
-      )}
-
-      {/* Hero Live Scoreboard */}
-      {match && (
-        <section className="hero-card" aria-live="polite" aria-label="Live scoreboard">
-          <div className="hero-top">
+    <div>
+      {/* Sticky Emerald Broadcast Header */}
+      <div className="topbar-wrap">
+        <header className="topbar">
+          <div className="brand">
+            <div className="brand-mark">K</div>
             <div>
-              <div className="match-meta">
-                <span className="meta-chip" style={{ color: match.status === 'live' ? '#34d399' : undefined }}>
-                  {match.status.toUpperCase()}
+              Krikbuzz <span className="accent">Live</span>
+            </div>
+          </div>
+
+          <div className="topbar-controls">
+            <select
+              className="select"
+              value={selectedMatchId}
+              onChange={(e) => setSelectedMatchId(e.target.value)}
+              aria-label="Select match"
+            >
+              {matches.length === 0 && <option value="demo">Demo Match (demo)</option>}
+              {matches.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.title} ({m.status})
+                </option>
+              ))}
+            </select>
+
+            <div className={`status-pill ${connection}`}>
+              <span className="pulse-dot" />
+              {connection === 'live' ? 'Live' : connection === 'reconnecting' ? 'Connecting' : 'Offline'}
+              {instanceId && <span style={{ opacity: 0.85 }}>· {instanceId}</span>}
+            </div>
+
+            <button
+              className="topbar-btn"
+              type="button"
+              onClick={() => void toggleWicketAlerts()}
+              aria-label={pushSubscribed ? 'Disable wicket push alerts' : 'Enable wicket push alerts'}
+              title="Wicket push alerts"
+            >
+              {pushSubscribed ? <Bell size={13} color="#fde68a" /> : <BellOff size={13} />}
+              Alerts
+            </button>
+
+            {user ? (
+              <>
+                <span className="topbar-btn" style={{ cursor: 'default' }}>
+                  {user.role === 'admin' ? <Shield size={13} /> : <User size={13} />}
+                  {user.name}
                 </span>
-                <span className="meta-chip">Cycle #{match.cycle}</span>
-                <span className="meta-chip">Innings {match.currentInnings}/2</span>
-                <span className="meta-chip">{match.oversPerInnings} overs</span>
-                <span className="meta-chip mono">seq #{match.lastSeq}</span>
-              </div>
-              <h1 className="match-title">{match.title}</h1>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)', textTransform: 'uppercase', fontWeight: 700 }}>
-                Batting
-              </div>
-              <div style={{ fontWeight: 700, fontSize: '1rem', color: '#e2e8f0' }}>
-                {match.battingTeam}
-              </div>
-            </div>
-          </div>
-
-          <div className="score-row">
-            <div className="score-big mono">
-              {activeInnings ? `${activeInnings.runs}/${activeInnings.wickets}` : '0/0'}
-            </div>
-            <div className="score-overs mono">
-              ({activeInnings ? activeInnings.overs : '0.0'} ov)
-            </div>
-          </div>
-
-          <div className="score-stats">
-            <div className="stat-box">
-              <div className="stat-label">CRR</div>
-              <div className="stat-value mono">{activeInnings ? activeInnings.runRate.toFixed(2) : '0.00'}</div>
-            </div>
-            {scorecard?.target !== null && scorecard?.target !== undefined && (
-              <div className="stat-box">
-                <div className="stat-label">Target</div>
-                <div className="stat-value mono">{scorecard.target}</div>
-              </div>
-            )}
-            {scorecard?.requiredRuns !== null && scorecard?.requiredRuns !== undefined && (
-              <div className="stat-box">
-                <div className="stat-label">Need</div>
-                <div className="stat-value mono">{scorecard.requiredRuns} runs</div>
-              </div>
-            )}
-            {scorecard?.requiredRunRate !== null && scorecard?.requiredRunRate !== undefined && (
-              <div className="stat-box">
-                <div className="stat-label">RRR</div>
-                <div className="stat-value mono">{scorecard.requiredRunRate.toFixed(2)}</div>
-              </div>
-            )}
-            <div className="stat-box">
-              <div className="stat-label">Extras</div>
-              <div className="stat-value mono">{activeInnings?.extras.total ?? 0}</div>
-            </div>
-          </div>
-
-          {scorecard?.resultText && (
-            <div className="result-banner">{scorecard.resultText}</div>
-          )}
-
-          <div className="over-strip">
-            <span className="over-strip-label">
-              {currentOverBalls[0] ? `Over ${currentOverBalls[0].over}` : 'This over'}
-            </span>
-            {currentOverBalls.length === 0 ? (
-              <span style={{ fontSize: '0.82rem', color: 'var(--text-dim)' }}>Waiting for first delivery...</span>
+                <button className="topbar-btn" onClick={handleLogout}>
+                  <LogOut size={13} /> Sign out
+                </button>
+              </>
             ) : (
-              currentOverBalls.map((ball) => {
-                const badge = formatBallBadge(ball);
-                return (
-                  <span key={ball.seq} className={badge.className} title={ball.commentary ?? undefined}>
-                    {badge.label}
-                  </span>
-                );
-              })
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* Main Content Grid */}
-      <div className="content-grid">
-        {/* Left: Commentary / Scorecard / Summaries / Admin */}
-        <section className="panel">
-          <nav className="tabs">
-            <button
-              className={`tab-btn ${activeTab === 'commentary' ? 'active' : ''}`}
-              onClick={() => setActiveTab('commentary')}
-            >
-              <Radio size={15} /> Commentary
-            </button>
-            <button
-              className={`tab-btn ${activeTab === 'scorecard' ? 'active' : ''}`}
-              onClick={() => setActiveTab('scorecard')}
-            >
-              <BarChart3 size={15} /> Scorecard
-            </button>
-            <button
-              className={`tab-btn ${activeTab === 'summaries' ? 'active' : ''}`}
-              onClick={() => setActiveTab('summaries')}
-            >
-              <Sparkles size={15} /> AI Summaries
-            </button>
-            {user?.role === 'admin' && (
-              <button
-                className={`tab-btn ${activeTab === 'admin' ? 'active' : ''}`}
-                onClick={() => setActiveTab('admin')}
-              >
-                <Shield size={15} /> Admin
+              <button className="topbar-btn primary" onClick={() => setShowAuth(true)}>
+                <User size={13} /> Sign in
               </button>
             )}
-          </nav>
+          </div>
+        </header>
+      </div>
 
-          <div className="panel-body">
-            {activeTab === 'commentary' && (
-              <div className="feed">
-                {cycleBallsDesc.length === 0 ? (
-                  <div className="empty-state">
-                    <Activity size={24} style={{ opacity: 0.5, marginBottom: 6 }} />
-                    <div>No balls bowled in this cycle yet.</div>
+      <main className="app-shell">
+        {pushNote && (
+          <div className="notice-banner" role="status">
+            {pushNote}
+          </div>
+        )}
+
+        {loadError && (
+          <div className="alert-banner" role="alert">
+            <strong>
+              {offlineCached ? 'Offline — showing last saved scorecard' : 'Backend connection unavailable'}
+            </strong>
+            <span>{loadError}</span>
+          </div>
+        )}
+
+        {/* Hero Live Scoreboard */}
+        {match && (
+          <section
+            className={`hero-card ${lastDeliveryIsWicket ? 'wicket-flash' : ''}`}
+            aria-live="polite"
+            aria-label="Live scoreboard"
+          >
+            <div className="hero-top">
+              <div>
+                <div className="match-meta">
+                  <span className={`meta-chip ${match.status === 'live' ? 'live-chip' : ''}`}>
+                    {match.status.toUpperCase()}
+                  </span>
+                  <span className="meta-chip">Cycle #{match.cycle}</span>
+                  <span className="meta-chip">Innings {match.currentInnings}/2</span>
+                  <span className="meta-chip">{match.oversPerInnings} ov</span>
+                  <span className="meta-chip mono">seq #{match.lastSeq}</span>
+                </div>
+                <h1 className="match-title">{match.title}</h1>
+              </div>
+
+              <div className="batting-tag">
+                <div className="batting-tag-label">Batting</div>
+                <div className="batting-tag-team">{match.battingTeam}</div>
+              </div>
+            </div>
+
+            <div className="hero-score-area">
+              <div>
+                <div className="score-row">
+                  <div className="score-big mono">
+                    {activeInnings ? `${activeInnings.runs}/${activeInnings.wickets}` : '0/0'}
                   </div>
-                ) : (
-                  cycleBallsDesc.map((ball) => {
-                    const badge = formatBallBadge(ball);
-                    return (
-                      <article key={ball.seq} className="feed-item">
-                        <div className="feed-over mono">
-                          {ball.over - 1}.{ball.ballInOver}
-                        </div>
-                        <span className={badge.className}>{badge.label}</span>
-                        <div>
-                          <div className="feed-head">
-                            <strong>{ball.bowler}</strong> to <strong>{ball.batter}</strong>
-                            <span style={{ marginLeft: 8, opacity: 0.65 }} className="mono">
-                              #{ball.seq}
-                            </span>
-                          </div>
-                          <div className="feed-text">
-                            {ball.commentary ?? `${ball.totalRuns} run(s)`}
-                          </div>
-                        </div>
-                      </article>
-                    );
-                  })
+                  <div className="score-overs mono">
+                    ({activeInnings ? activeInnings.overs : '0.0'} ov)
+                  </div>
+                </div>
+                {previousInnings && (
+                  <div className="prev-innings-line mono">
+                    1st Inn: {previousInnings.battingTeam} {previousInnings.runs}/{previousInnings.wickets} ({previousInnings.overs} ov)
+                  </div>
+                )}
+              </div>
+
+              <div className="score-stats">
+                <div className="stat-box">
+                  <div className="stat-label">CRR</div>
+                  <div className="stat-value mono highlight">
+                    {activeInnings ? activeInnings.runRate.toFixed(2) : '0.00'}
+                  </div>
+                </div>
+                {scorecard?.target !== null && scorecard?.target !== undefined && (
+                  <div className="stat-box">
+                    <div className="stat-label">Target</div>
+                    <div className="stat-value mono">{scorecard.target}</div>
+                  </div>
+                )}
+                {scorecard?.requiredRuns !== null && scorecard?.requiredRuns !== undefined && (
+                  <div className="stat-box">
+                    <div className="stat-label">Need</div>
+                    <div className="stat-value mono">{scorecard.requiredRuns}</div>
+                  </div>
+                )}
+                {scorecard?.requiredRunRate !== null && scorecard?.requiredRunRate !== undefined && (
+                  <div className="stat-box">
+                    <div className="stat-label">RRR</div>
+                    <div className="stat-value mono">{scorecard.requiredRunRate.toFixed(2)}</div>
+                  </div>
+                )}
+                <div className="stat-box">
+                  <div className="stat-label">Extras</div>
+                  <div className="stat-value mono">{activeInnings?.extras.total ?? 0}</div>
+                </div>
+              </div>
+            </div>
+
+            {(notOutBatters.length > 0 || currentBowler) && (
+              <div className="crease-strip">
+                {notOutBatters.length > 0 && (
+                  <div className="crease-group">
+                    <div className="crease-heading">At the crease</div>
+                    {notOutBatters.map((b) => (
+                      <div key={b.name} className="crease-row">
+                        <strong>{b.name}*</strong>
+                        <span className="crease-stat mono">
+                          {b.runs} ({b.balls}) · SR {b.strikeRate.toFixed(0)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {currentBowler && (
+                  <div className="crease-group">
+                    <div className="crease-heading">Bowling</div>
+                    <div className="crease-row">
+                      <strong>{currentBowler.name}</strong>
+                      <span className="crease-stat mono">
+                        {currentBowler.wickets}/{currentBowler.runsConceded} ({currentBowler.overs}) · Econ {currentBowler.economy.toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
                 )}
               </div>
             )}
 
-            {activeTab === 'scorecard' && (
-              <div>
-                {!scorecard || scorecard.innings.length === 0 ? (
-                  <div className="empty-state">Scorecard populates once the first ball is bowled.</div>
-                ) : (
-                  scorecard.innings.map((inn) => {
-                    const maxOverRuns = Math.max(12, ...Object.values(inn.overTotals));
-                    const overKeys = Object.keys(inn.overTotals)
-                      .map(Number)
-                      .sort((a, b) => a - b);
+            {scorecard?.resultText && (
+              <div className="result-banner">{scorecard.resultText}</div>
+            )}
 
-                    return (
-                      <div key={inn.innings} style={{ marginBottom: 24 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
-                          <h3 style={{ margin: 0, fontSize: '1rem' }}>
-                            Innings {inn.innings} — {inn.battingTeam}
-                          </h3>
-                          <span className="mono" style={{ fontWeight: 700, color: '#34d399' }}>
-                            {inn.runs}/{inn.wickets} ({inn.overs} ov)
-                          </span>
-                        </div>
+            <div className="over-strip">
+              <span className="over-strip-label">
+                {currentOverBalls[0] ? `Over ${currentOverBalls[0].over}` : 'This over'}
+              </span>
+              {currentOverBalls.length === 0 ? (
+                <span style={{ fontSize: '0.82rem', color: 'var(--text-dim)' }}>
+                  Waiting for first delivery...
+                </span>
+              ) : (
+                currentOverBalls.map((ball) => {
+                  const badge = formatBallBadge(ball);
+                  return (
+                    <span
+                      key={ball.seq}
+                      className={badge.className}
+                      title={ball.commentary ?? undefined}
+                    >
+                      {badge.label}
+                    </span>
+                  );
+                })
+              )}
+            </div>
+          </section>
+        )}
 
-                        <div className="table-wrap" style={{ marginBottom: 14 }}>
-                          <table>
-                            <thead>
-                              <tr>
-                                <th>Batter</th>
-                                <th className="num">R</th>
-                                <th className="num">B</th>
-                                <th className="num">4s</th>
-                                <th className="num">6s</th>
-                                <th className="num">SR</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {inn.batters.map((b) => (
-                                <tr key={b.name}>
-                                  <td>
-                                    <div style={{ fontWeight: 600 }}>{b.name}</div>
-                                    <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)' }}>
-                                      {b.out ? b.dismissal : 'not out'}
-                                    </div>
-                                  </td>
-                                  <td className="num" style={{ fontWeight: 700 }}>{b.runs}</td>
-                                  <td className="num">{b.balls}</td>
-                                  <td className="num">{b.fours}</td>
-                                  <td className="num">{b.sixes}</td>
-                                  <td className="num">{b.strikeRate.toFixed(1)}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
+        {/* Main Content Grid */}
+        <div className="content-grid">
+          {/* Left: Commentary / Scorecard / Summaries / Admin */}
+          <section
+            className={`panel ${mobileSection === 'live' || mobileSection === 'scorecard' ? '' : 'mobile-hide'}`}
+          >
+            <nav className="tabs" role="tablist" aria-label="Match sections">
+              <button
+                role="tab"
+                aria-selected={activeTab === 'commentary'}
+                className={`tab-btn ${activeTab === 'commentary' ? 'active' : ''}`}
+                onClick={() => {
+                  setActiveTab('commentary');
+                  setMobileSection('live');
+                }}
+              >
+                <Radio size={15} /> Commentary
+              </button>
+              <button
+                role="tab"
+                aria-selected={activeTab === 'scorecard'}
+                className={`tab-btn ${activeTab === 'scorecard' ? 'active' : ''}`}
+                onClick={() => {
+                  setActiveTab('scorecard');
+                  setMobileSection('scorecard');
+                }}
+              >
+                <BarChart3 size={15} /> Scorecard
+              </button>
+              <button
+                role="tab"
+                aria-selected={activeTab === 'summaries'}
+                className={`tab-btn ${activeTab === 'summaries' ? 'active' : ''}`}
+                onClick={() => setActiveTab('summaries')}
+              >
+                <Sparkles size={15} /> AI Summaries
+              </button>
+              {user?.role === 'admin' && (
+                <button
+                  role="tab"
+                  aria-selected={activeTab === 'admin'}
+                  className={`tab-btn ${activeTab === 'admin' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('admin')}
+                >
+                  <Shield size={15} /> Admin
+                </button>
+              )}
+            </nav>
 
-                        <div className="table-wrap" style={{ marginBottom: 12 }}>
-                          <table>
-                            <thead>
-                              <tr>
-                                <th>Bowler</th>
-                                <th className="num">O</th>
-                                <th className="num">R</th>
-                                <th className="num">W</th>
-                                <th className="num">Wd</th>
-                                <th className="num">Nb</th>
-                                <th className="num">Econ</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {inn.bowlers.map((bw) => (
-                                <tr key={bw.name}>
-                                  <td style={{ fontWeight: 600 }}>{bw.name}</td>
-                                  <td className="num">{bw.overs}</td>
-                                  <td className="num">{bw.runsConceded}</td>
-                                  <td className="num" style={{ fontWeight: 700 }}>{bw.wickets}</td>
-                                  <td className="num">{bw.wides}</td>
-                                  <td className="num">{bw.noBalls}</td>
-                                  <td className="num">{bw.economy.toFixed(2)}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-
-                        {overKeys.length > 0 && (
+            <div className="panel-body">
+              {activeTab === 'commentary' && (
+                <div className="feed">
+                  {cycleBallsDesc.length === 0 ? (
+                    <div className="empty-state">
+                      <Activity size={24} style={{ opacity: 0.5, marginBottom: 6 }} />
+                      <div>No balls bowled in this cycle yet.</div>
+                    </div>
+                  ) : (
+                    cycleBallsDesc.map((ball) => {
+                      const badge = formatBallBadge(ball);
+                      return (
+                        <article
+                          key={ball.seq}
+                          className={`feed-item ${ball.isWicket ? 'wicket-row' : ''}`}
+                        >
+                          <div className="feed-over mono">
+                            {ball.over - 1}.{ball.ballInOver}
+                          </div>
+                          <span className={badge.className}>{badge.label}</span>
                           <div>
-                            <div className="stat-label" style={{ marginBottom: 4 }}>Runs per over</div>
-                            <div className="over-bars">
-                              {overKeys.map((ov) => {
-                                const runs = inn.overTotals[ov] ?? 0;
-                                const pct = Math.max(8, Math.round((runs / maxOverRuns) * 100));
-                                return (
-                                  <div key={ov} className="over-bar-col">
-                                    <span className="over-bar-val mono">{runs}</span>
-                                    <div className="over-bar" style={{ height: `${pct}%` }} />
-                                    <span className="over-bar-lbl mono">O{ov}</span>
-                                  </div>
-                                );
-                              })}
+                            <div className="feed-head">
+                              <strong>{ball.bowler}</strong> to <strong>{ball.batter}</strong>
+                              <span style={{ marginLeft: 8, opacity: 0.65 }} className="mono">
+                                #{ball.seq}
+                              </span>
+                            </div>
+                            <div className="feed-text">
+                              {ball.commentary ?? `${ball.totalRuns} run(s)`}
                             </div>
                           </div>
+                        </article>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'scorecard' && (
+                <div>
+                  {!scorecard || scorecard.innings.length === 0 ? (
+                    <div className="empty-state">
+                      Scorecard populates once the first ball is bowled.
+                    </div>
+                  ) : (
+                    scorecard.innings.map((inn) => {
+                      const maxOverRuns = Math.max(12, ...Object.values(inn.overTotals));
+                      const overKeys = Object.keys(inn.overTotals)
+                        .map(Number)
+                        .sort((a, b) => a - b);
+
+                      return (
+                        <div key={inn.innings} style={{ marginBottom: 24 }}>
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'baseline',
+                              marginBottom: 10,
+                            }}
+                          >
+                            <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text)' }}>
+                              Innings {inn.innings} — {inn.battingTeam}
+                            </h3>
+                            <span className="mono" style={{ fontWeight: 800, color: 'var(--brand)' }}>
+                              {inn.runs}/{inn.wickets} ({inn.overs} ov)
+                            </span>
+                          </div>
+
+                          <div className="table-wrap" style={{ marginBottom: 14 }}>
+                            <table>
+                              <thead>
+                                <tr>
+                                  <th>Batter</th>
+                                  <th className="num">R</th>
+                                  <th className="num">B</th>
+                                  <th className="num">4s</th>
+                                  <th className="num">6s</th>
+                                  <th className="num">SR</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {inn.batters.map((b) => (
+                                  <tr key={b.name}>
+                                    <td>
+                                      <div style={{ fontWeight: 700, color: 'var(--text)' }}>
+                                        {b.name}
+                                        {!b.out ? '*' : ''}
+                                      </div>
+                                      <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)' }}>
+                                        {b.out ? b.dismissal : 'not out'}
+                                      </div>
+                                    </td>
+                                    <td className="num" style={{ fontWeight: 800, color: 'var(--text)' }}>
+                                      {b.runs}
+                                    </td>
+                                    <td className="num">{b.balls}</td>
+                                    <td className="num">{b.fours}</td>
+                                    <td className="num">{b.sixes}</td>
+                                    <td className="num">{b.strikeRate.toFixed(1)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+
+                          <div className="table-wrap" style={{ marginBottom: 12 }}>
+                            <table>
+                              <thead>
+                                <tr>
+                                  <th>Bowler</th>
+                                  <th className="num">O</th>
+                                  <th className="num">R</th>
+                                  <th className="num">W</th>
+                                  <th className="num">Wd</th>
+                                  <th className="num">Nb</th>
+                                  <th className="num">Econ</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {inn.bowlers.map((bw) => (
+                                  <tr key={bw.name}>
+                                    <td style={{ fontWeight: 700, color: 'var(--text)' }}>{bw.name}</td>
+                                    <td className="num">{bw.overs}</td>
+                                    <td className="num">{bw.runsConceded}</td>
+                                    <td className="num" style={{ fontWeight: 800, color: 'var(--rose)' }}>
+                                      {bw.wickets}
+                                    </td>
+                                    <td className="num">{bw.wides}</td>
+                                    <td className="num">{bw.noBalls}</td>
+                                    <td className="num">{bw.economy.toFixed(2)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+
+                          {overKeys.length > 0 && (
+                            <div>
+                              <div className="stat-label" style={{ marginBottom: 6 }}>
+                                Runs per over
+                              </div>
+                              <div className="over-bars">
+                                {overKeys.map((ov) => {
+                                  const runs = inn.overTotals[ov] ?? 0;
+                                  const pct = Math.max(10, Math.round((runs / maxOverRuns) * 100));
+                                  return (
+                                    <div key={ov} className="over-bar-col">
+                                      <span className="over-bar-val mono">{runs}</span>
+                                      <div className="over-bar" style={{ height: `${pct}%` }} />
+                                      <span className="over-bar-lbl mono">O{ov}</span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'summaries' && (
+                <div>
+                  {summaries.length === 0 ? (
+                    <div className="empty-state">
+                      AI &amp; grounded innings summaries appear automatically when an innings completes.
+                    </div>
+                  ) : (
+                    summaries.map((s) => (
+                      <div key={`${s.cycle}-${s.innings}`} className="summary-card">
+                        <h4>
+                          <span>Innings {s.innings} Summary</span>
+                          <span className="meta-chip mono">Cycle #{s.cycle}</span>
+                        </h4>
+                        <p>{s.summary}</p>
+                        {s.highlights.length > 0 && (
+                          <ul>
+                            {s.highlights.map((h, i) => (
+                              <li key={i}>{h}</li>
+                            ))}
+                          </ul>
                         )}
                       </div>
-                    );
-                  })
-                )}
-              </div>
-            )}
-
-            {activeTab === 'summaries' && (
-              <div>
-                {summaries.length === 0 ? (
-                  <div className="empty-state">
-                    AI &amp; grounded innings summaries appear automatically when an innings completes.
-                  </div>
-                ) : (
-                  summaries.map((s) => (
-                    <div key={`${s.cycle}-${s.innings}`} className="summary-card">
-                      <h4>
-                        <span>Innings {s.innings} Summary</span>
-                        <span className="meta-chip mono">Cycle #{s.cycle}</span>
-                      </h4>
-                      <p>{s.summary}</p>
-                      {s.highlights.length > 0 && (
-                        <ul>
-                          {s.highlights.map((h, i) => (
-                            <li key={i}>{h}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
-
-            {activeTab === 'admin' && user?.role === 'admin' && match && (
-              <AdminPanel
-                match={match}
-                onMatchUpdated={() => void refreshMatchData(selectedMatchId, user)}
-              />
-            )}
-          </div>
-        </section>
-
-        {/* Right Sidebar */}
-        <aside className="sidebar">
-          {/* Over Prediction Widget */}
-          <div className="panel">
-            <div className="panel-header">
-              <h3 className="panel-title">
-                <Target size={15} color="#10b981" /> Predict Over Runs
-              </h3>
-              <span className="meta-chip mono">10 / 3 / 0 pts</span>
-            </div>
-            <div className="panel-body">
-              <form onSubmit={handlePredict}>
-                <div className="field">
-                  <label htmlFor="pred-over">Target Over (Innings {match?.currentInnings ?? 1})</label>
-                  <select
-                    id="pred-over"
-                    className="select"
-                    value={predOver}
-                    onChange={(e) => setPredOver(Number(e.target.value))}
-                  >
-                    {Array.from(
-                      { length: Math.max(0, (match?.oversPerInnings ?? 5) - nextPredictableOver + 1) },
-                      (_, i) => nextPredictableOver + i,
-                    ).map((ov) => (
-                      <option key={ov} value={ov}>
-                        Over {ov}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="bucket-grid">
-                  {(['0-5', '6-10', '11+'] as PredictionBucket[]).map((bucket) => (
-                    <button
-                      key={bucket}
-                      type="button"
-                      className={`bucket-btn ${predBucket === bucket ? 'selected' : ''}`}
-                      onClick={() => setPredBucket(bucket)}
-                    >
-                      <strong className="mono">{bucket}</strong>
-                      <span>runs</span>
-                    </button>
-                  ))}
-                </div>
-
-                <button className="btn btn-primary" style={{ width: '100%' }} type="submit">
-                  {user ? 'Lock Prediction' : 'Sign in to Predict'}
-                </button>
-              </form>
-
-              {predErr && <div className="error-text">{predErr}</div>}
-              {predMsg && <div className="success-text">{predMsg}</div>}
-
-              {myPredictions.length > 0 && (
-                <div className="pred-list">
-                  {myPredictions.slice(0, 5).map((p) => {
-                    const cls = !p.scored
-                      ? 'badge-pending'
-                      : p.points === 10
-                        ? 'badge-exact'
-                        : p.points === 3
-                          ? 'badge-close'
-                          : 'badge-miss';
-                    const text = !p.scored
-                      ? 'Pending'
-                      : p.points === 10
-                        ? `+10 (${p.actualRuns})`
-                        : p.points === 3
-                          ? `+3 (${p.actualRuns})`
-                          : `0 (${p.actualRuns})`;
-                    return (
-                      <div key={p.id} className="pred-row">
-                        <span className="mono">
-                          C{p.cycle} · I{p.innings} O{p.over}: <strong>{p.bucket}</strong>
-                        </span>
-                        <span className={`badge ${cls}`}>{text}</span>
-                      </div>
-                    );
-                  })}
+                    ))
+                  )}
                 </div>
               )}
-            </div>
-          </div>
 
-          {/* Leaderboard */}
-          <div className="panel">
-            <div className="panel-header">
-              <h3 className="panel-title">
-                <Trophy size={15} color="#f59e0b" /> Leaderboard
-              </h3>
-            </div>
-            <div className="panel-body" style={{ padding: '8px 12px' }}>
-              {leaderboard.length === 0 ? (
-                <div className="empty-state" style={{ padding: '14px 8px' }}>
-                  No scored predictions yet.
-                </div>
-              ) : (
-                <table>
-                  <thead>
-                    <tr>
-                      <th>#</th>
-                      <th>Fan</th>
-                      <th className="num">Exact</th>
-                      <th className="num">Pts</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {leaderboard.slice(0, 10).map((entry) => (
-                      <tr key={entry.userId}>
-                        <td className="mono">{entry.rank}</td>
-                        <td style={{ fontWeight: 600 }}>{entry.name}</td>
-                        <td className="num">{entry.correctExact}</td>
-                        <td className="num" style={{ fontWeight: 700, color: '#34d399' }}>
-                          {entry.points}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          </div>
-
-          {/* Live Fan Chat */}
-          <div className="panel">
-            <div className="panel-header">
-              <h3 className="panel-title">
-                <MessageSquare size={15} color="#38bdf8" /> Live Fan Chat
-              </h3>
-            </div>
-            <div className="panel-body">
-              <div className="chat-log">
-                {chat.length === 0 ? (
-                  <div className="empty-state" style={{ padding: '14px 8px' }}>
-                    Say hi and call the next big over!
-                  </div>
-                ) : (
-                  chat.map((msg) => (
-                    <div key={msg.id} className="chat-msg">
-                      <div className="chat-msg-head">
-                        <strong>{msg.userName}</strong>
-                        <span>
-                          {new Date(msg.createdAt).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
-                      </div>
-                      <div>{msg.text}</div>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <form className="chat-form" onSubmit={handleChatSubmit}>
-                <input
-                  className="input"
-                  placeholder={user ? 'Send a message...' : 'Sign in to chat'}
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  maxLength={500}
+              {activeTab === 'admin' && user?.role === 'admin' && match && (
+                <AdminPanel
+                  match={match}
+                  onMatchUpdated={() => void refreshMatchData(selectedMatchId, user)}
                 />
-                <button className="btn btn-primary btn-sm" type="submit">
-                  Send
-                </button>
-              </form>
-              {chatErr && <div className="error-text">{chatErr}</div>}
+              )}
             </div>
-          </div>
+          </section>
 
-          {/* Ask the Match (with Voice Input) */}
-          <AskMatchPanel matchId={selectedMatchId} />
-        </aside>
-      </div>
+          {/* Right Sidebar */}
+          <aside className="sidebar">
+            {/* Over Prediction Widget */}
+            <div className={`panel ${mobileSection === 'predict' ? '' : 'mobile-hide'}`}>
+              <div className="panel-header">
+                <h3 className="panel-title">
+                  <Target size={15} color="#007a53" /> Predict Over Runs
+                </h3>
+                <span className="meta-chip mono" style={{ color: '#92400e', background: '#fef3c7', borderColor: '#fcd34d' }}>
+                  10 / 3 / 0 pts
+                </span>
+              </div>
+              <div className="panel-body">
+                <form onSubmit={handlePredict}>
+                  <div className="field">
+                    <label htmlFor="pred-over">Target Over (Innings {match?.currentInnings ?? 1})</label>
+                    <select
+                      id="pred-over"
+                      className="select"
+                      value={predOver}
+                      onChange={(e) => setPredOver(Number(e.target.value))}
+                    >
+                      {Array.from(
+                        { length: Math.max(0, (match?.oversPerInnings ?? 5) - nextPredictableOver + 1) },
+                        (_, i) => nextPredictableOver + i,
+                      ).map((ov) => (
+                        <option key={ov} value={ov}>
+                          Over {ov}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="bucket-grid">
+                    {(['0-5', '6-10', '11+'] as PredictionBucket[]).map((bucket) => (
+                      <button
+                        key={bucket}
+                        type="button"
+                        className={`bucket-btn ${predBucket === bucket ? 'selected' : ''}`}
+                        onClick={() => setPredBucket(bucket)}
+                      >
+                        <strong className="mono">{bucket}</strong>
+                        <span>runs</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <button className="btn btn-primary" style={{ width: '100%' }} type="submit">
+                    {user ? 'Lock Prediction' : 'Sign in to Predict'}
+                  </button>
+                </form>
+
+                {predErr && <div className="error-text" role="alert">{predErr}</div>}
+                {predMsg && <div className="success-text" role="status">{predMsg}</div>}
+
+                {myPredictions.length > 0 && (
+                  <div className="pred-list">
+                    {myPredictions.slice(0, 5).map((p) => {
+                      const cls = !p.scored
+                        ? 'badge-pending'
+                        : p.points === 10
+                          ? 'badge-exact'
+                          : p.points === 3
+                            ? 'badge-close'
+                            : 'badge-miss';
+                      const text = !p.scored
+                        ? 'Pending'
+                        : p.points === 10
+                          ? `+10 (${p.actualRuns})`
+                          : p.points === 3
+                            ? `+3 (${p.actualRuns})`
+                            : `0 (${p.actualRuns})`;
+                      return (
+                        <div key={p.id} className="pred-row">
+                          <span className="mono">
+                            C{p.cycle} · I{p.innings} O{p.over}: <strong>{p.bucket}</strong>
+                          </span>
+                          <span className={`badge ${cls}`}>{text}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Leaderboard */}
+            <div className={`panel ${mobileSection === 'predict' ? '' : 'mobile-hide'}`}>
+              <div className="panel-header">
+                <h3 className="panel-title">
+                  <Trophy size={15} color="#d97706" /> Leaderboard
+                </h3>
+              </div>
+              <div className="panel-body" style={{ padding: '8px 12px' }}>
+                {leaderboard.length === 0 ? (
+                  <div className="empty-state" style={{ padding: '14px 8px' }}>
+                    No scored predictions yet.
+                  </div>
+                ) : (
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Fan</th>
+                        <th className="num">Exact</th>
+                        <th className="num">Pts</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {leaderboard.slice(0, 10).map((entry) => (
+                        <tr key={entry.userId}>
+                          <td>
+                            <span className={`rank-medal ${entry.rank <= 3 ? `r${entry.rank}` : ''}`}>
+                              {entry.rank}
+                            </span>
+                          </td>
+                          <td style={{ fontWeight: 700, color: 'var(--text)' }}>{entry.name}</td>
+                          <td className="num">{entry.correctExact}</td>
+                          <td className="num" style={{ fontWeight: 800, color: 'var(--brand)' }}>
+                            {entry.points}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+
+            {/* Ask the Match (with Voice Input) */}
+            <div className={mobileSection === 'ask' ? '' : 'mobile-hide'}>
+              <AskMatchPanel matchId={selectedMatchId} />
+            </div>
+
+            {/* Live Fan Chat */}
+            <div className={`panel ${mobileSection === 'chat' ? '' : 'mobile-hide'}`}>
+              <div className="panel-header">
+                <h3 className="panel-title">
+                  <MessageSquare size={15} color="#0284c7" /> Live Fan Chat
+                </h3>
+                <span className="meta-chip">AI Moderated</span>
+              </div>
+              <div className="panel-body">
+                <div className="chat-log">
+                  {chat.length === 0 ? (
+                    <div className="empty-state" style={{ padding: '14px 8px' }}>
+                      Say hi and call the next big over!
+                    </div>
+                  ) : (
+                    chat.map((msg) => (
+                      <div key={msg.id} className="chat-msg">
+                        <div className="chat-msg-head">
+                          <strong>{msg.userName}</strong>
+                          <span>
+                            {new Date(msg.createdAt).toLocaleTimeString([], {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </span>
+                        </div>
+                        <div>{msg.text}</div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <form className="chat-form" onSubmit={handleChatSubmit}>
+                  <input
+                    className="input"
+                    placeholder={user ? 'Send a message...' : 'Sign in to chat'}
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    maxLength={500}
+                  />
+                  <button className="btn btn-primary btn-sm" type="submit">
+                    Send
+                  </button>
+                </form>
+                {chatErr && <div className="error-text" role="alert">{chatErr}</div>}
+              </div>
+            </div>
+          </aside>
+        </div>
+      </main>
+
+      {/* Mobile Sticky Bottom Navigation */}
+      <nav className="mobile-nav" aria-label="Mobile navigation">
+        <button
+          type="button"
+          className={`mobile-nav-btn ${mobileSection === 'live' ? 'active' : ''}`}
+          onClick={() => {
+            setMobileSection('live');
+            setActiveTab('commentary');
+          }}
+        >
+          <Radio size={18} />
+          Live
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn ${mobileSection === 'scorecard' ? 'active' : ''}`}
+          onClick={() => {
+            setMobileSection('scorecard');
+            setActiveTab('scorecard');
+          }}
+        >
+          <BarChart3 size={18} />
+          Card
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn ${mobileSection === 'predict' ? 'active' : ''}`}
+          onClick={() => setMobileSection('predict')}
+        >
+          <Target size={18} />
+          Predict
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn ${mobileSection === 'chat' ? 'active' : ''}`}
+          onClick={() => setMobileSection('chat')}
+        >
+          <MessageSquare size={18} />
+          Chat
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-btn ${mobileSection === 'ask' ? 'active' : ''}`}
+          onClick={() => setMobileSection('ask')}
+        >
+          <Sparkles size={18} />
+          Ask AI
+        </button>
+      </nav>
 
       {showAuth && (
         <AuthModal

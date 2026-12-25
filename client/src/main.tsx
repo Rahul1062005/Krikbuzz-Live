@@ -5,9 +5,14 @@ import './styles.css';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
-      // Service worker registration is optional in non-HTTPS/dev edge cases.
-    });
+    navigator.serviceWorker
+      .register('/sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        void reg.update();
+      })
+      .catch(() => {
+        // Service worker registration is optional in non-HTTPS/dev edge cases.
+      });
   });
 }
 

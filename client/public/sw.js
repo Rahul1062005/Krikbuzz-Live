@@ -1,4 +1,4 @@
-const CACHE_NAME = 'krikbuzz-live-v1';
+const CACHE_NAME = 'krikbuzz-live-v2';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -26,8 +26,19 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+
+  // Never intercept Vite dev modules or HMR endpoints.
+  if (
+    url.pathname.startsWith('/@vite') ||
+    url.pathname.startsWith('/@react-refresh') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/node_modules/')
+  ) {
+    return;
+  }
+
+  // Network-first for live match/scorecard API reads, falling back to cache offline.
   if (url.pathname.startsWith('/api/matches')) {
-    // Network-first for live match/scorecard reads, falling back to cache when offline.
     event.respondWith(
       fetch(request)
         .then((res) => {
@@ -42,19 +53,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Network-first for same-origin app shell so users always get the latest UI online,
+  // while keeping full offline PWA fallback when disconnected.
   if (url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(request).then(
-        (cached) =>
-          cached ||
-          fetch(request).then((res) => {
-            if (res.ok) {
-              const copy = res.clone();
-              void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-            }
-            return res;
-          }),
-      ),
+      fetch(request)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(request)),
     );
   }
 });

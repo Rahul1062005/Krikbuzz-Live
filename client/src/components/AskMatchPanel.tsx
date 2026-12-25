@@ -119,17 +119,17 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
     <div className="panel" aria-label="Ask the match">
       <div className="panel-header">
         <h3 className="panel-title">
-          <Sparkles size={15} color="#a78bfa" /> Ask the Match
+          <Sparkles size={15} color="#007a53" /> Ask the Match
         </h3>
+        <span className="meta-chip" style={{ color: '#007a53' }}>AI · Grounded</span>
       </div>
       <div className="panel-body">
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+        <div className="ask-chips">
           {QUICK_QUESTIONS.map((q) => (
             <button
               key={q}
               type="button"
-              className="btn btn-sm"
-              style={{ fontSize: '0.72rem', padding: '4px 8px' }}
+              className="ask-chip"
               onClick={() => void submitQuestion(q)}
               disabled={loading}
             >
@@ -175,19 +175,7 @@ export function AskMatchPanel({ matchId }: AskMatchPanelProps) {
         )}
         {error && <div className="error-text" role="alert">{error}</div>}
         {answer && !loading && (
-          <div
-            role="status"
-            aria-live="polite"
-            style={{
-              marginTop: 10,
-              padding: '10px 12px',
-              borderRadius: 'var(--radius-sm)',
-              background: 'var(--violet-soft)',
-              border: '1px solid rgba(167, 139, 250, 0.3)',
-              fontSize: '0.85rem',
-              lineHeight: 1.45,
-            }}
-          >
+          <div className="ask-answer" role="status" aria-live="polite">
             {answer}
           </div>
         )}
