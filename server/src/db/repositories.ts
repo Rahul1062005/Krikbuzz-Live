@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { hashPassword } from '../auth/password.js';
+import { hashPassword, verifyPassword } from '../auth/password.js';
 import { scorePrediction } from '../cricket/predictions.js';
 import { computeMatchScorecard, isLegalDelivery } from '../cricket/scorecard.js';
 import type {
@@ -266,12 +266,21 @@ export async function ensureAdminUser(
   client: PoolClient,
   params: { email: string; password: string; name: string },
 ): Promise<void> {
-  const existing = await client.query<{ id: string }>(
-    `SELECT id FROM users WHERE lower(email) = lower($1) LIMIT 1`,
+  const existing = await client.query<{ id: string; password_hash: string }>(
+    `SELECT id, password_hash FROM users WHERE lower(email) = lower($1) LIMIT 1`,
     [params.email.trim()],
   );
   if (existing.rows[0]) {
-    await client.query(`UPDATE users SET role = 'admin' WHERE id = $1`, [existing.rows[0].id]);
+    const matches = await verifyPassword(params.password, existing.rows[0].password_hash);
+    if (matches) {
+      await client.query(`UPDATE users SET role = 'admin' WHERE id = $1`, [existing.rows[0].id]);
+    } else {
+      const passwordHash = await hashPassword(params.password);
+      await client.query(
+        `UPDATE users SET role = 'admin', password_hash = $2, name = $3 WHERE id = $1`,
+        [existing.rows[0].id, passwordHash, params.name.trim()],
+      );
+    }
     return;
   }
   const passwordHash = await hashPassword(params.password);
