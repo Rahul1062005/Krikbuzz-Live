@@ -1,0 +1,18 @@
+{
+  "name": "krikbuzz-live",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Krikbuzz Live - real-time cricket match centre with AI",
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "build:server": "npm --prefix server run build",
+    "start:server": "npm --prefix server run start",
+    "migrate": "npm --prefix server run migrate",
+    "test:server": "npm --prefix server run test",
+    "typecheck:server": "npm --prefix server run typecheck",
+    "dev:client": "npm --prefix client run dev",
+    "build:client": "npm --prefix client run build",
+    "typecheck:client": "npm --prefix client run typecheck",
+    "build": "npm run build:server && npm run build:client"
+  }
+}

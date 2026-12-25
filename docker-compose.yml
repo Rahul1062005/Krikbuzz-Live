@@ -1,0 +1,86 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-krikbuzz}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-krikbuzz}
+      POSTGRES_DB: ${POSTGRES_DB:-krikbuzz}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-krikbuzz} -d ${POSTGRES_DB:-krikbuzz}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Primary backend instance (runs simulator by default)
+  api-1:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: 4000
+      NODE_ENV: production
+      INSTANCE_ID: api-1
+      DATABASE_URL: postgres://${POSTGRES_USER:-krikbuzz}:${POSTGRES_PASSWORD:-krikbuzz}@postgres:5432/${POSTGRES_DB:-krikbuzz}
+      REDIS_URL: redis://redis:6379
+      SIMULATOR_ENABLED: "true"
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Secondary backend instance for G1 Redis pub/sub scaling verification
+  api-2:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: 4001
+      NODE_ENV: production
+      INSTANCE_ID: api-2
+      DATABASE_URL: postgres://${POSTGRES_USER:-krikbuzz}:${POSTGRES_PASSWORD:-krikbuzz}@postgres:5432/${POSTGRES_DB:-krikbuzz}
+      REDIS_URL: redis://redis:6379
+      SIMULATOR_ENABLED: "false"
+    ports:
+      - "4001:4001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4001/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
