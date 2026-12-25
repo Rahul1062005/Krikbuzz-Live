@@ -31,6 +31,10 @@ const envSchema = z.object({
 
   DEMO_MATCH_ID: z.string().min(1).default('demo'),
   DEMO_BALL_INTERVAL_MS: z.coerce.number().int().min(500).max(3000).default(2500),
+  DEMO_AMBIENT_FANS: z
+    .string()
+    .default('true')
+    .transform((v) => v.toLowerCase() === 'true' || v === '1'),
   SIMULATOR_ENABLED: z
     .string()
     .default('true')

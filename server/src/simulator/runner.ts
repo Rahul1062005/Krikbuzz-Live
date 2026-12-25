@@ -6,6 +6,7 @@ import {
 } from '../db/repositories.js';
 import { realtimeBus } from '../realtime/bus.js';
 import { ingestAndBroadcastBall } from '../services/ballIngestion.js';
+import { demoFans } from './demoFans.js';
 import { generateNextDelivery } from './engine.js';
 
 export class DemoSimulator {
@@ -70,7 +71,10 @@ export class DemoSimulator {
         inningsBalls,
       });
 
-      await ingestAndBroadcastBall(match.id, delivery);
+      const ingested = await ingestAndBroadcastBall(match.id, delivery);
+      if (config.DEMO_AMBIENT_FANS) {
+        void demoFans.onDelivery(ingested.match, ingested.enrichedBall).catch(() => {});
+      }
     } catch (err) {
       console.warn('[simulator] Tick error:', err);
     } finally {
