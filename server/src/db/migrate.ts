@@ -16,16 +16,42 @@ export async function runMigrations(): Promise<void> {
     await client.query('BEGIN');
     await client.query(sql);
 
-    // Ensure the always-live demo match exists so fresh installs work immediately.
-    await client.query(
-      `INSERT INTO matches (
-         id, title, team_a, team_b, overs_per_innings,
-         status, cycle, current_innings, batting_team, bowling_team, last_seq
-       )
-       VALUES ($1, $2, $3, $4, $5, 'live', 1, 1, $3, $4, 0)
-       ON CONFLICT (id) DO NOTHING`,
-      [config.DEMO_MATCH_ID, 'Mumbai Mavericks vs Bengaluru Blasters', 'Mumbai Mavericks', 'Bengaluru Blasters', 5],
-    );
+    // Ensure the always-live demo matches exist so fresh installs work immediately.
+    const seededMatches = [
+      {
+        id: config.DEMO_MATCH_ID,
+        title: 'Mumbai Mavericks vs Bengaluru Blasters',
+        teamA: 'Mumbai Mavericks',
+        teamB: 'Bengaluru Blasters',
+        overs: 5,
+      },
+      {
+        id: 'csk-kkr',
+        title: 'Chennai Super Strikers vs Kolkata Knights',
+        teamA: 'Chennai Super Strikers',
+        teamB: 'Kolkata Knights',
+        overs: 5,
+      },
+      {
+        id: 'dc-rr',
+        title: 'Delhi Capitals XI vs Rajasthan Royals XI',
+        teamA: 'Delhi Capitals XI',
+        teamB: 'Rajasthan Royals XI',
+        overs: 5,
+      },
+    ];
+
+    for (const m of seededMatches) {
+      await client.query(
+        `INSERT INTO matches (
+           id, title, team_a, team_b, overs_per_innings,
+           status, cycle, current_innings, batting_team, bowling_team, last_seq
+         )
+         VALUES ($1, $2, $3, $4, $5, 'live', 1, 1, $3, $4, 0)
+         ON CONFLICT (id) DO NOTHING`,
+        [m.id, m.title, m.teamA, m.teamB, m.overs],
+      );
+    }
 
     // Seed configured admin account idempotently.
     await ensureAdminUser(client, {

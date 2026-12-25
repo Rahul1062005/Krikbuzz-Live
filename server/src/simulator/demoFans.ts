@@ -82,8 +82,8 @@ function buildReactionMessage(ball: BallRecord, match: MatchRecord): string {
 
 export class DemoFansController {
   private cachedUsers: UserRecord[] | null = null;
-  private lastChatAt = 0;
-  private lastPredictedKey = '';
+  private readonly lastChatAt = new Map<string, number>();
+  private readonly lastPredictedKey = new Map<string, string>();
 
   private async ensureDemoFans(): Promise<UserRecord[]> {
     if (this.cachedUsers && this.cachedUsers.length === DEMO_FAN_PERSONAS.length) {
@@ -136,8 +136,8 @@ export class DemoFansController {
     //    moves naturally whenever each over finishes.
     const nextOver = ball.over + 1;
     const predictKey = `${match.cycle}:${match.currentInnings}:${nextOver}`;
-    if (nextOver <= match.oversPerInnings && predictKey !== this.lastPredictedKey) {
-      this.lastPredictedKey = predictKey;
+    if (nextOver <= match.oversPerInnings && predictKey !== this.lastPredictedKey.get(match.id)) {
+      this.lastPredictedKey.set(match.id, predictKey);
       const shuffled = [...fans].sort(() => Math.random() - 0.5).slice(0, 3);
       for (const fan of shuffled) {
         const bucket = pickRandom(BUCKETS);
@@ -155,11 +155,12 @@ export class DemoFansController {
     const now = Date.now();
     const isBigMoment = ball.isWicket || ball.runsBat >= 4 || ball.extrasType === 'noball';
     const minGapMs = isBigMoment ? 6_000 : 12_000;
+    const prevChatAt = this.lastChatAt.get(match.id) ?? 0;
     const shouldChat =
-      now - this.lastChatAt >= minGapMs && (isBigMoment || Math.random() < 0.35);
+      now - prevChatAt >= minGapMs && (isBigMoment || Math.random() < 0.35);
 
     if (shouldChat) {
-      this.lastChatAt = now;
+      this.lastChatAt.set(match.id, now);
       const fan = pickRandom(fans);
       const text = buildReactionMessage(ball, match);
       const message = await createChatMessage({

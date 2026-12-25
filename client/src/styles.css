@@ -123,13 +123,14 @@ select {
 }
 
 .topbar .select {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.34);
   padding: 7px 10px;
   font-size: 0.82rem;
   font-weight: 600;
-  max-width: 260px;
+  max-width: 280px;
+  color-scheme: dark;
 }
 
 .topbar .select option {
@@ -137,8 +138,16 @@ select {
   color: var(--text);
 }
 
-.topbar .select:focus {
+.topbar .select:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.topbar .select:focus,
+.topbar .select:focus-visible {
+  background: rgba(0, 94, 64, 0.95);
+  color: #ffffff;
   border-color: #fde68a;
+  box-shadow: 0 0 0 3px rgba(253, 230, 138, 0.3);
 }
 
 .topbar-btn {
