@@ -253,6 +253,14 @@ npm run build:client
 
 > **Free-tier note:** Render spins down free instances after ~15 minutes of inactivity, so the very first visit may take ~30–50 seconds to wake up before turning green **`LIVE`**.
 
+### Install as an App (Optional PWA)
+
+**Krikbuzz Live** works in any browser with zero download required, and can also be installed to run full-screen with offline scorecard support and wicket push alerts:
+
+- **Desktop (Chrome / Edge):** open **[krikbuzz-live-3vd5.onrender.com](https://krikbuzz-live-3vd5.onrender.com)** and click the **Install** icon in the address bar.
+- **Android (Chrome):** tap **`⋮`** (top right) → **Install app** (or **Add to Home screen**) → **Install**.
+- **iPhone (Safari):** tap **Share** → **Add to Home Screen** → **Add**.
+
 <div align="center">
   <sub>Built with TypeScript, React 19, Express, WebSockets, PostgreSQL, Redis, and Gemini AI.</sub>
 </div>
