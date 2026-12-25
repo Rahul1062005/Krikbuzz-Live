@@ -122,7 +122,7 @@ I audited every file against the required test contract and verified the entire 
 - Fixed `npm run dev:server` missing the root `.env` (loaded both local and repo-root `.env` in `config.ts`).
 - Fixed `ensureAdminUser()` so changing `ADMIN_PASSWORD` in `.env` syncs cleanly on startup.
 - Updated the default Gemini model from retired `gemini-2.0-flash` (`404`) to live **`gemini-3.5-flash-lite`** (`200 OK`).
-- Upgraded `sw.js` to `krikbuzz-live-v2` with **network-first** caching so online users always receive UI updates immediately while keeping offline fallback intact.
+- Upgraded `sw.js` to `krikbuzz-live-v5` with **network-first** caching so online users always receive UI updates immediately while keeping offline fallback intact.
 - Fixed the header match selector focus contrast and added **2 extra live matches** (`csk-kkr` and `dc-rr`) with full 11-player squads plus ambient fan personas (`demoFans.ts`) so fan chat and leaderboards feel organically alive.
 - Reset the target over selector and stale notices when switching matches or starting a new cycle.
 
