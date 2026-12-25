@@ -241,9 +241,17 @@ npm run build:client
 
 ---
 
-## Deploying Live
+## Live Deployment
 
-Because this app maintains persistent WebSockets, an always-live simulator, PostgreSQL, and Redis, deploy the backend on a container-friendly host (**Railway**, **Render**, or **Fly.io**) rather than serverless-only functions. Paste your environment variables (`DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `VAPID_*`, `CORS_ORIGIN`) into the host's dashboard, and deploy `client/` as a static site (setting `VITE_API_BASE`) or behind your backend domain.
+**Krikbuzz Live** is deployed live on **Render** at **[https://krikbuzz-live-3vd5.onrender.com](https://krikbuzz-live-3vd5.onrender.com)** using a single-origin Blueprint ([`render.yaml`](./render.yaml) + [`Dockerfile`](./Dockerfile)):
+
+- **Web Service (`krikbuzz-live`):** Dockerized Node.js + Express + `ws` server that also serves the built React 19 PWA on the **same HTTPS origin** (`/`, `/api/*`, and `wss://.../ws`) — zero CORS issues and instant WebSocket/PWA/Web Push support.
+- **Database (`krikbuzz-postgres`):** Managed PostgreSQL 16 (`DATABASE_URL` auto-wired).
+- **Cache & Pub/Sub (`krikbuzz-redis`):** Managed Redis Key Value (`REDIS_URL` auto-wired).
+- **CI/CD:** Auto-deploys on every push to `master`. Secret keys (`GEMINI_API_KEY`, `ADMIN_PASSWORD`, `VAPID_*`, generated `JWT_SECRET`) live strictly in Render's environment variables dashboard — never in Git.
+- **Verified Live:** `/api/health` (`ok`), `/api/health/details` (`db: connected`, `redis: connected`), all 3 live matches (`demo`, `csk-kkr`, `dc-rr`), `wss://` replay (`[54, 55, 56]`), Web Push (`enabled: true`), and Ask the Match grounding/refusal.
+
+> **Free-tier note:** Render spins down free instances after ~15 minutes of inactivity, so the very first visit may take ~30–50 seconds to wake up before turning green **`LIVE`**.
 
 <div align="center">
   <sub>Built with TypeScript, React 19, Express, WebSockets, PostgreSQL, Redis, and Gemini AI.</sub>
